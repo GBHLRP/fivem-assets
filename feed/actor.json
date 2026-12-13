@@ -1,0 +1,13 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "id": "https://raw.githubusercontent.com/GBHLRP/fivem-assets/main/feed/actor.json",
+  "type": "Person",
+  "preferredUsername": "AlienCookiesRP",
+  "name": "Alien Cookies RP",
+  "url": "https://mastodon.social/@AlienCookiesRP",
+  "icon": {
+    "type": "Image",
+    "url": "https://files.mastodon.social/accounts/avatars/107/877/795/335/767/919/original/a6eeba2310c03c29.png"
+  },
+  "outbox": "https://raw.githubusercontent.com/GBHLRP/fivem-assets/main/feed/outbox.json"
+}

@@ -1,0 +1,18 @@
+{
+  "subject": "acct:AlienCookiesRP@mastodon.social",
+  "aliases": [
+    "https://mastodon.social/@AlienCookiesRP"
+  ],
+  "links": [
+    {
+      "rel": "http://webfinger.net/rel/profile-page",
+      "type": "text/html",
+      "href": "https://mastodon.social/@AlienCookiesRP"
+    },
+    {
+      "rel": "self",
+      "type": "application/activity+json",
+      "href": "https://raw.githubusercontent.com/GBHLRP/fivem-assets/main/feed/actor.json"
+    }
+  ]
+}
