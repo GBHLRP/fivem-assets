@@ -1,0 +1,85 @@
+name: Refresh FiveM news
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fivem-news.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read public Alien Cookies RP posts
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from urllib.parse import urlparse
+
+          account = "107877795335767919"
+          profile = "https://mastodon.social/@AlienCookiesRP"
+          base = "https://raw.githubusercontent.com/GBHLRP/fivem-assets/main/"
+          actor = base + "feed/actor.json"
+          outbox = base + "feed/outbox.json"
+          api = "https://mastodon.social/api/v1/accounts/" + account
+
+          def get(url):
+              with urlopen(Request(url, headers={"User-Agent": "AlienCookiesRP-FiveM/1.0"}), timeout=30) as response:
+                  return json.load(response)
+
+          def write(name, value):
+              path = Path(name)
+              path.parent.mkdir(exist_ok=True)
+              path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+          user = get(api)
+          if user["id"] != account or user["url"] != profile:
+              raise ValueError("Unexpected Mastodon account")
+          posts = get(api + "/statuses?exclude_reblogs=true&exclude_replies=true&limit=20")
+          if not isinstance(posts, list):
+              raise ValueError("Unexpected Mastodon response")
+          items = []
+          for p in posts:
+              if (p["account"]["id"] != account or int(p["id"]) < 117780771753649089 or
+                      p["visibility"] != "public" or p["sensitive"] or p["reblog"] or
+                      p["in_reply_to_id"] or p["spoiler_text"] or p["url"] != profile + "/" + p["id"]):
+                  continue
+              media = []
+              for m in p["media_attachments"]:
+                  src = urlparse(m["url"])
+                  if m["type"] != "image" or src.scheme != "https" or src.hostname != "files.mastodon.social":
+                      continue
+                  meta = m["meta"]["original"]
+                  kind = {"png":"png","webp":"webp","gif":"gif"}.get(src.path.split(".")[-1].lower(),"jpeg")
+                  media.append({"type":"Document","mediaType":"image/" + kind,"url":m["url"],
+                                "width":meta["width"],"height":meta["height"],"blurhash":m.get("blurhash"),
+                                "name":m.get("description") or ""})
+              items.append({"type":"Create","actor":actor,"object":{"type":"Note","id":p["url"],"url":p["url"],
+                            "published":p["created_at"],"content":p["content"],"attachment":media}})
+              if len(items) == 3:
+                  break
+          context = "https://www.w3.org/ns/activitystreams"
+          write(".well-known/webfinger", {"subject":"acct:AlienCookiesRP@mastodon.social","aliases":[profile],
+                "links":[{"rel":"http://webfinger.net/rel/profile-page","type":"text/html","href":profile},
+                         {"rel":"self","type":"application/activity+json","href":actor}]})
+          write("feed/actor.json", {"@context":context,"id":actor,"type":"Person","preferredUsername":user["username"],
+                "name":user["display_name"],"url":profile,"icon":{"type":"Image","url":user["avatar_static"]},"outbox":outbox})
+          write("feed/outbox.json", {"@context":context,"id":outbox,"type":"OrderedCollection",
+                "totalItems":len(items),"orderedItems":items})
+          print("Public posts prepared:", len(items))
+      - name: Publish changed feed files
+        run: |
+          git add -- .well-known/webfinger feed/actor.json feed/outbox.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh Alien Cookies RP listing from Mastodon"
+          git push origin HEAD:main
